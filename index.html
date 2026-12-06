@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cotizador de exportación</title>
+<style>
+  /* Colores de la marca */
+  :root { --verde:#2F5D3A; --terracota:#C0683A; --crema:#F3EAD8; --cafe:#3B2A20; color-scheme:light; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--crema); color:var(--cafe); font:17px/1.5 system-ui, sans-serif; }
+  header { background:var(--verde); color:#fff; padding:18px 16px; text-align:center; font-weight:700; }
+  main, footer { max-width:480px; margin:auto; padding:16px; }
+  h1 { font:700 1.7rem/1.2 Georgia, serif; color:var(--verde); margin:4px 0 12px; }
+  label, legend { display:block; font-weight:600; margin:16px 0 6px; padding:0; }
+  select, input[type=number] { width:100%; padding:13px; font:inherit; border:2px solid var(--verde); border-radius:8px; background:#fff; color:var(--cafe); }
+  fieldset { border:0; margin:0; padding:0; }
+  .opcion { display:flex; gap:10px; align-items:center; font-weight:400; padding:10px 0; margin:0; }
+  .opcion input { width:22px; height:22px; accent-color:var(--verde); }
+  .boton { display:block; width:100%; margin-top:16px; padding:16px; border:0; border-radius:8px; font:700 1.05rem system-ui, sans-serif; text-align:center; text-decoration:none; color:#fff; background:var(--verde); cursor:pointer; }
+  #aviso { color:#8a3d17; font-weight:700; margin:6px 0 0; }
+  #resultado { margin-top:20px; background:#fff; border-top:6px solid var(--terracota); border-radius:8px; padding:16px; }
+  .fila { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--crema); }
+  .total { font-size:1.35rem; font-weight:700; color:var(--verde); border:0; }
+  /* Botón de WhatsApp en terracota oscuro para que se lea bien */
+  #whatsapp { background:#9c4f27; }
+  [hidden] { display:none !important; }
+  :focus-visible { outline:3px solid var(--terracota); outline-offset:2px; }
+  footer { text-align:center; font-size:.85rem; }
+</style>
+</head>
+<body>
+<header>Andina Export · Del Ande a tu taza</header>
+<main>
+  <h1>Cotizador de exportación</h1>
+  <form id="formulario" novalidate>
+    <label for="producto">Producto</label>
+    <select id="producto"></select>
+
+    <label for="cantidad">Cantidad (kg)</label>
+    <input type="number" id="cantidad" min="100" step="any" inputmode="decimal" placeholder="Ejemplo: 500">
+    <p id="aviso" role="alert"></p>
+
+    <fieldset>
+      <legend>Condición de entrega</legend>
+      <label class="opcion"><input type="radio" name="entrega" value="FOB Callao" checked> FOB Callao</label>
+      <label class="opcion"><input type="radio" name="entrega" value="CIF Hamburgo"> CIF Hamburgo</label>
+    </fieldset>
+
+    <button type="submit" class="boton">Calcular cotización</button>
+  </form>
+
+  <section id="resultado" aria-live="polite" hidden>
+    <div class="fila"><span>Precio por kg</span><span id="precio"></span></div>
+    <div class="fila"><span>Subtotal</span><span id="subtotal"></span></div>
+    <div class="fila"><span id="textoDescuento"></span><span id="descuento"></span></div>
+    <div class="fila total"><span>Total referencial</span><span id="total"></span></div>
+    <a id="whatsapp" class="boton" target="_blank" rel="noopener">Pedir cotización formal por WhatsApp</a>
+  </section>
+</main>
+<footer>Precios referenciales · Cotización válida por 15 días</footer>
+
+<script>
+// TABLA DE PRECIOS en dólares por kg
+// Para cambiar un precio, edita solo este número (el que está después de "precio:")
+const PRODUCTOS = [
+  { nombre: "Café verde orgánico",     precio: 7.80 },
+  { nombre: "Café tostado orgánico",   precio: 14.60 },
+  { nombre: "Quinua blanca orgánica",  precio: 3.40 },
+  { nombre: "Quinua tricolor orgánica", precio: 4.90 }
+];
+const RECARGO_CIF = 0.45;   // Flete y seguro a Hamburgo, por kg
+const PEDIDO_MINIMO = 100;  // En kg
+
+// Atajo para buscar un elemento de la página
+const $ = (id) => document.getElementById(id);
+
+// Muestra un monto como: US$ 14 297,50
+function dinero(valor) {
+  const [entero, decimales] = valor.toFixed(2).split(".");
+  return "US$ " + entero.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + "," + decimales;
+}
+
+// Redondea a dos decimales
+const redondear = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
+
+// Llena la lista desplegable con los productos y sus precios
+PRODUCTOS.forEach((p, i) => {
+  $("producto").add(new Option(p.nombre + " (" + dinero(p.precio) + "/kg)", i));
+});
+
+// Revisa la cantidad y muestra el aviso si no llega al mínimo
+function revisarCantidad() {
+  const kg = Number($("cantidad").value);
+  const valida = Number.isFinite(kg) && kg >= PEDIDO_MINIMO;
+  $("aviso").textContent = valida ? "" : "El pedido mínimo es de 100 kg";
+  return valida;
+}
+
+// Si se cambia algún dato, se oculta el resultado anterior
+$("formulario").addEventListener("input", () => {
+  $("resultado").hidden = true;
+  if ($("cantidad").value !== "") revisarCantidad();
+  else $("aviso").textContent = "";
+});
+
+// Calcula la cotización al presionar el botón
+$("formulario").addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  $("resultado").hidden = true;
+  if (!revisarCantidad()) return;
+
+  const producto = PRODUCTOS[$("producto").value];
+  const kg = Number($("cantidad").value);
+  const entrega = document.querySelector("input[name=entrega]:checked").value;
+
+  // En CIF se suma el recargo al precio por kg
+  const precio = redondear(producto.precio + (entrega === "CIF Hamburgo" ? RECARGO_CIF : 0));
+  const subtotal = redondear(precio * kg);
+
+  // Descuento por volumen sobre el subtotal
+  const porcentaje = kg >= 5000 ? 8 : kg >= 1000 ? 5 : 0;
+  const descuento = redondear(subtotal * porcentaje / 100);
+  const total = redondear(subtotal - descuento);
+
+  $("precio").textContent = dinero(precio);
+  $("subtotal").textContent = dinero(subtotal);
+  $("textoDescuento").textContent = "Descuento (" + porcentaje + " %)";
+  $("descuento").textContent = (descuento ? "- " : "") + dinero(descuento);
+  $("total").textContent = dinero(total);
+
+  // Mensaje que se abrirá en WhatsApp
+  const mensaje = "Hola, Andina Export. Quiero una cotización formal:\n" +
+    "Producto: " + producto.nombre + "\n" +
+    "Cantidad: " + kg + " kg\n" +
+    "Condición: " + entrega + "\n" +
+    "Total referencial: " + dinero(total);
+  $("whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(mensaje);
+
+  $("resultado").hidden = false;
+});
+</script>
+</body>
+</html>
