@@ -18,6 +18,7 @@
   .opcion { display:flex; gap:10px; align-items:center; font-weight:400; padding:10px 0; margin:0; }
   .opcion input { width:22px; height:22px; accent-color:var(--verde); }
   .boton { display:block; width:100%; margin-top:16px; padding:16px; border:0; border-radius:8px; font:700 1.05rem system-ui, sans-serif; text-align:center; text-decoration:none; color:#fff; background:var(--verde); cursor:pointer; }
+  .estado-copia { min-height:1.3em; margin:8px 0 0; text-align:center; font-size:.9rem; }
   #aviso { color:#8a3d17; font-weight:700; margin:6px 0 0; }
   #resultado { margin-top:20px; background:#fff; border-top:6px solid var(--terracota); border-radius:8px; padding:16px; }
   .fila { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--crema); }
@@ -55,6 +56,8 @@
     <div class="fila"><span>Subtotal</span><span id="subtotal"></span></div>
     <div class="fila"><span id="textoDescuento"></span><span id="descuento"></span></div>
     <div class="fila total"><span>Total referencial</span><span id="total"></span></div>
+    <button type="button" id="copiar" class="boton">Copiar cotización</button>
+    <p id="copiaEstado" class="estado-copia" role="status" aria-live="polite"></p>
     <a id="whatsapp" class="boton" target="_blank" rel="noopener">Pedir cotización formal por WhatsApp</a>
   </section>
 </main>
@@ -71,6 +74,7 @@ const PRODUCTOS = [
 ];
 const RECARGO_CIF = 0.45;   // Flete y seguro a Hamburgo, por kg
 const PEDIDO_MINIMO = 100;  // En kg
+let ultimoMensaje = "";
 
 // Atajo para buscar un elemento de la página
 const $ = (id) => document.getElementById(id);
@@ -130,14 +134,23 @@ $("formulario").addEventListener("submit", (evento) => {
   $("total").textContent = dinero(total);
 
   // Mensaje que se abrirá en WhatsApp
-  const mensaje = "Hola, Andina Export. Quiero una cotización formal:\n" +
+  ultimoMensaje = "Hola, Andina Export. Quiero una cotización formal:\n" +
     "Producto: " + producto.nombre + "\n" +
     "Cantidad: " + kg + " kg\n" +
     "Condición: " + entrega + "\n" +
     "Total referencial: " + dinero(total);
-  $("whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(mensaje);
+  $("whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(ultimoMensaje);
 
   $("resultado").hidden = false;
+});
+$("copiar").addEventListener("click", async () => {
+  if (!ultimoMensaje) return;
+  try {
+    await navigator.clipboard.writeText(ultimoMensaje);
+    $("copiaEstado").textContent = "Cotización copiada.";
+  } catch (error) {
+    $("copiaEstado").textContent = "No se pudo copiar automáticamente. Usa el botón de WhatsApp.";
+  }
 });
 </script>
 </body>
